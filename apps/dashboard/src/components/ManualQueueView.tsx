@@ -298,6 +298,7 @@ export function ManualQueueView({ apiBase = '', onActionComplete }: Props): Reac
               ? 'Application moved to Bookmarked.'
               : 'Application removed from Bookmarked.',
           );
+          onActionComplete?.();
           void loadQueue();
         } else {
           setAlertState({
@@ -312,7 +313,7 @@ export function ManualQueueView({ apiBase = '', onActionComplete }: Props): Reac
         });
       }
     },
-    [apiBase, selectedId, data, kit, loadQueue, showToastFeedback],
+    [apiBase, selectedId, data, kit, loadQueue, onActionComplete, showToastFeedback],
   );
 
   const handleSendByEmail = async () => {

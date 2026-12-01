@@ -415,4 +415,60 @@ describe('Worker Manual Apply Workflow API', () => {
     expect(unbmJson.bookmarked).toBe(false);
     expect(unbmJson.bookmarked_at).toBeNull();
   });
+
+  it('POST /api/manual/:id/bookmark on a snoozed application unsnoozes it and moves it to bookmarked', async () => {
+    const nowIso = new Date().toISOString();
+    await workerEnv.DB.prepare(
+      `INSERT OR REPLACE INTO applications (id, job_id, kind, channel, status, snoozed_until, bookmarked_at, updated_at)
+       VALUES ('app-sn-bm-e2e', 'job-manual-1', 'initial', 'manual', 'manual_pending', NULL, NULL, ?)`,
+    )
+      .bind(nowIso)
+      .run();
+
+    // 1. Snooze the application
+    const snoozeRes = await app.fetch(
+      new Request('http://localhost/api/manual/app-sn-bm-e2e/snooze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+        body: JSON.stringify({ days: 3 }),
+      }),
+      workerEnv,
+    );
+    expect(snoozeRes.status).toBe(200);
+
+    // 2. Bookmark it while snoozed
+    const bmRes = await app.fetch(
+      new Request('http://localhost/api/manual/app-sn-bm-e2e/bookmark', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+        body: JSON.stringify({ bookmarked: true }),
+      }),
+      workerEnv,
+    );
+    expect(bmRes.status).toBe(200);
+
+    // 3. Verify GET /api/manual?include_snoozed=true shows it moved out of snoozed into bookmarked
+    const snoozedQueueRes = await app.fetch(
+      new Request('http://localhost/api/manual?include_snoozed=true'),
+      workerEnv,
+    );
+    expect(snoozedQueueRes.status).toBe(200);
+    const snoozedQueueJson = (await snoozedQueueRes.json()) as {
+      bookmarked: Array<{ application_id: string; snoozed_until: string | null }>;
+      counts: { snoozed: number; bookmarked: number };
+    };
+    const movedItem = snoozedQueueJson.bookmarked.find((i) => i.application_id === 'app-sn-bm-e2e');
+    expect(movedItem).toBeDefined();
+    expect(movedItem?.snoozed_until).toBeNull();
+
+    // 4. Verify GET /api/manual (Bookmarked tab fetch) returns it in bookmarked
+    const defaultQueueRes = await app.fetch(new Request('http://localhost/api/manual'), workerEnv);
+    expect(defaultQueueRes.status).toBe(200);
+    const defaultQueueJson = (await defaultQueueRes.json()) as {
+      bookmarked: Array<{ application_id: string }>;
+    };
+    expect(defaultQueueJson.bookmarked.some((i) => i.application_id === 'app-sn-bm-e2e')).toBe(
+      true,
+    );
+  });
 });

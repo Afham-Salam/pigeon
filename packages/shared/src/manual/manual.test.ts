@@ -258,11 +258,24 @@ function createMockDb() {
                 a['notes'] = notes;
                 a['updated_at'] = nowIso;
               }
-            } else if (query.includes('snoozed_until = ?, updated_at = ? WHERE id = ?')) {
+            } else if (
+              query.includes('snoozed_until = ?, bookmarked_at = NULL, updated_at = ? WHERE id = ?')
+            ) {
               const [snoozedUntil, nowIso, id] = boundParams as [string, string, string];
               const a = applications.get(id);
               if (a) {
                 a['snoozed_until'] = snoozedUntil;
+                a['bookmarked_at'] = null;
+                a['updated_at'] = nowIso;
+              }
+            } else if (
+              query.includes('bookmarked_at = ?, snoozed_until = NULL, updated_at = ? WHERE id = ?')
+            ) {
+              const [bookmarkedAt, nowIso, id] = boundParams as [string | null, string, string];
+              const a = applications.get(id);
+              if (a) {
+                a['bookmarked_at'] = bookmarkedAt;
+                a['snoozed_until'] = null;
                 a['updated_at'] = nowIso;
               }
             } else if (query.includes('bookmarked_at = ?, updated_at = ? WHERE id = ?')) {
@@ -926,5 +939,86 @@ describe('Phase 6: Manual Apply Workflow (Queue, Kit, Actions & Housekeeping)', 
     expect(refreshed.todays_focus.map((i) => i.application_id)).toEqual(['app-bm-0', 'app-bm-1']);
     expect(events.some((e) => e['type'] === 'application_bookmarked')).toBe(true);
     expect(events.some((e) => e['type'] === 'application_unbookmarked')).toBe(true);
+  });
+
+  it('bookmarking a snoozed application clears snoozed_until and moves it to bookmarked, and snoozing clears bookmarked_at', async () => {
+    const { db, jobs, applications } = createMockDb();
+    const nowMs = 1700000000000;
+
+    jobs.set('job-sn-bm', {
+      id: 'job-sn-bm',
+      title: 'Staff Rust Engineer',
+      company: 'Oxide',
+      company_normalized: 'oxide',
+      match_score: 92,
+      posted_at: new Date(nowMs).toISOString(),
+      fetched_at: new Date(nowMs).toISOString(),
+    });
+    applications.set('app-sn-bm', {
+      id: 'app-sn-bm',
+      job_id: 'job-sn-bm',
+      channel: 'manual',
+      status: 'manual_pending',
+      snoozed_until: null,
+      bookmarked_at: null,
+      updated_at: new Date(nowMs).toISOString(),
+    });
+
+    // 1. Snooze the application
+    await snoozeManualApplication({
+      db,
+      applicationId: 'app-sn-bm',
+      days: 3,
+      nowMs,
+    });
+    const snoozedQueue = await getManualQueue(db, {
+      profile: mockProfile,
+      filters: { include_snoozed: true },
+      nowMs,
+    });
+    expect(snoozedQueue.counts.snoozed).toBe(1);
+    expect(snoozedQueue.bookmarked).toEqual([]);
+
+    // 2. Bookmark the snoozed application -> clears snoozed_until and moves to bookmarked
+    await bookmarkManualApplication({
+      db,
+      applicationId: 'app-sn-bm',
+      bookmarked: true,
+      nowMs: nowMs + 1000,
+    });
+
+    const afterBookmarkWithSnoozed = await getManualQueue(db, {
+      profile: mockProfile,
+      filters: { include_snoozed: true },
+      nowMs: nowMs + 1000,
+    });
+    expect(afterBookmarkWithSnoozed.counts.snoozed).toBe(0);
+    expect(afterBookmarkWithSnoozed.bookmarked?.map((i) => i.application_id)).toEqual(['app-sn-bm']);
+    expect(afterBookmarkWithSnoozed.bookmarked?.[0]?.snoozed_until).toBeNull();
+
+    const afterBookmarkDefault = await getManualQueue(db, {
+      profile: mockProfile,
+      nowMs: nowMs + 1000,
+    });
+    expect(afterBookmarkDefault.counts.bookmarked).toBe(1);
+    expect(afterBookmarkDefault.bookmarked?.map((i) => i.application_id)).toEqual(['app-sn-bm']);
+
+    // 3. Snooze the bookmarked application -> clears bookmarked_at and moves to snoozed
+    await snoozeManualApplication({
+      db,
+      applicationId: 'app-sn-bm',
+      days: 2,
+      nowMs: nowMs + 2000,
+    });
+
+    const afterReSnooze = await getManualQueue(db, {
+      profile: mockProfile,
+      filters: { include_snoozed: true },
+      nowMs: nowMs + 2000,
+    });
+    expect(afterReSnooze.counts.snoozed).toBe(1);
+    expect(afterReSnooze.counts.bookmarked).toBe(0);
+    expect(afterReSnooze.bookmarked).toEqual([]);
+    expect(afterReSnooze.items[0]?.bookmarked_at).toBeNull();
   });
 });

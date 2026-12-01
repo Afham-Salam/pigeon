@@ -173,7 +173,9 @@ export async function snoozeManualApplication(params: SnoozeParams): Promise<{
   }
 
   await db
-    .prepare(`UPDATE applications SET snoozed_until = ?, updated_at = ? WHERE id = ?`)
+    .prepare(
+      `UPDATE applications SET snoozed_until = ?, bookmarked_at = NULL, updated_at = ? WHERE id = ?`,
+    )
     .bind(snoozedUntil, nowIso, applicationId)
     .run();
 
@@ -225,7 +227,11 @@ export async function bookmarkManualApplication(params: BookmarkParams): Promise
   const bookmarkedAt = nextBookmarked ? nowIso : null;
 
   await db
-    .prepare(`UPDATE applications SET bookmarked_at = ?, updated_at = ? WHERE id = ?`)
+    .prepare(
+      nextBookmarked
+        ? `UPDATE applications SET bookmarked_at = ?, snoozed_until = NULL, updated_at = ? WHERE id = ?`
+        : `UPDATE applications SET bookmarked_at = ?, updated_at = ? WHERE id = ?`,
+    )
     .bind(bookmarkedAt, nowIso, applicationId)
     .run();
 

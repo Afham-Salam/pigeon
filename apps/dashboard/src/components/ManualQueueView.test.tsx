@@ -583,4 +583,135 @@ describe('ManualQueueView Component', () => {
       body: JSON.stringify({ bookmarked: true }),
     });
   });
+
+  it('moves snoozed application to Bookmarked tab when bookmark icon is clicked in Snoozed tab', async () => {
+    const futureIso = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    let isBookmarked = false;
+
+    const snoozedItem = {
+      application_id: 'app-snoozed-1',
+      job_id: 'job-snoozed-1',
+      channel: 'manual' as const,
+      status: 'manual_pending' as const,
+      title: 'Distributed Systems Engineer',
+      company: 'Tailscale',
+      company_normalized: 'tailscale',
+      source: 'greenhouse',
+      location: 'Remote',
+      remote: true,
+      salary_raw: '$190,000',
+      salary_min: 190000,
+      salary_max: 190000,
+      currency: 'USD',
+      match_score: 90,
+      apply_route: 'manual_portal',
+      route_reason: 'NO_EMAIL_FORM',
+      route_reason_explained: 'Portal form',
+      may_be_closed: false,
+      applied_before_warning: false,
+      untrusted: false,
+      needs_attention: false,
+      notes: null,
+      validator_errors: null,
+      posted_at: new Date().toISOString(),
+      fetched_at: new Date().toISOString(),
+    };
+
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.endsWith('/api/manual') || url.endsWith('/api/manual?include_snoozed=true')) {
+        const includeSnoozed = url.includes('include_snoozed=true');
+        const currentItem = {
+          ...snoozedItem,
+          snoozed_until: isBookmarked ? null : futureIso,
+          bookmarked_at: isBookmarked ? '2026-12-01T10:00:00.000Z' : null,
+        };
+        const responseBody = {
+          items: !isBookmarked && includeSnoozed ? [currentItem] : [],
+          todays_focus: [],
+          needs_attention: [],
+          bookmarked: isBookmarked ? [currentItem] : [],
+          counts: {
+            total: !isBookmarked && includeSnoozed ? 1 : 0,
+            manual_pending: 1,
+            needs_review: 0,
+            snoozed: isBookmarked ? 0 : 1,
+            bookmarked: isBookmarked ? 1 : 0,
+          },
+        };
+        return Promise.resolve(new Response(JSON.stringify(responseBody)));
+      }
+      if (url.includes('/kit')) {
+        return Promise.resolve(new Response(JSON.stringify(mockKitResponse)));
+      }
+      if (url.endsWith('/api/manual/app-snoozed-1/bookmark') && init?.method === 'POST') {
+        isBookmarked = true;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              ok: true,
+              bookmarked: true,
+              bookmarked_at: '2026-12-01T10:00:00.000Z',
+            }),
+          ),
+        );
+      }
+      return Promise.resolve(new Response('{}', { status: 404 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      root?.render(<ManualQueueView />);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Switch to Snoozed tab
+    const snoozedTab = Array.from(container?.querySelectorAll('button') ?? []).find((b) =>
+      b.textContent?.includes('Snoozed (1)'),
+    );
+    expect(snoozedTab).toBeDefined();
+    await act(async () => {
+      snoozedTab?.click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(container?.textContent).toContain('Distributed Systems Engineer');
+    expect(container?.textContent).toContain('Tailscale');
+
+    // Click bookmark icon on the snoozed card
+    const bookmarkBtn = container?.querySelector(
+      'button[aria-label="Bookmark application"]',
+    ) as HTMLButtonElement | null;
+    expect(bookmarkBtn).not.toBeNull();
+    await act(async () => {
+      bookmarkBtn?.click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Moved out of Snoozed tab and Bookmarked count updated to 1
+    expect(container?.textContent).toContain('Application moved to Bookmarked.');
+    expect(container?.textContent).toContain('Snoozed (0)');
+    expect(container?.textContent).toContain('Bookmarked (1)');
+    expect(container?.textContent).toContain('No applications waiting in this view!');
+
+    // Switch to Bookmarked tab and verify item appears
+    const bookmarkedTab = Array.from(container?.querySelectorAll('button') ?? []).find((b) =>
+      b.textContent?.includes('Bookmarked (1)'),
+    );
+    expect(bookmarkedTab).toBeDefined();
+    await act(async () => {
+      bookmarkedTab?.click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(container?.textContent).toContain('Distributed Systems Engineer');
+    expect(container?.textContent).toContain('Tailscale');
+  });
 });
