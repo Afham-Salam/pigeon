@@ -938,5 +938,93 @@ Alex Mercer`;
       expect(srcBody.sources.length).toBeGreaterThan(0);
       expect(typeof srcBody.sources[0]?.jobs_7d).toBe('number');
     });
+
+    it('PUT /api/sources/enabled disables and re-enables API, ATS, and alert_email sources and excludes disabled sources from sync', async () => {
+      await workerEnv.CONFIG.put(
+        'sources:enabled',
+        JSON.stringify(['remoteok', 'remotive', 'greenhouse']),
+      );
+
+      // 1. Disable remoteok (api) and linkedin (alert_email)
+      const disApiRes = await app.fetch(
+        new Request('http://localhost/api/sources/enabled', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+          body: JSON.stringify({ source: 'remoteok', enabled: false }),
+        }),
+        workerEnv,
+      );
+      expect(disApiRes.status).toBe(200);
+      const disApiJson = (await disApiRes.json()) as { ok: boolean; enabled: boolean };
+      expect(disApiJson.ok).toBe(true);
+      expect(disApiJson.enabled).toBe(false);
+
+      const disEmailRes = await app.fetch(
+        new Request('http://localhost/api/sources/enabled', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+          body: JSON.stringify({ source: 'linkedin', enabled: false }),
+        }),
+        workerEnv,
+      );
+      expect(disEmailRes.status).toBe(200);
+
+      // 2. GET /api/sources reflects disabled state
+      const listRes = await app.fetch(new Request('http://localhost/api/sources'), workerEnv);
+      expect(listRes.status).toBe(200);
+      const listJson = (await listRes.json()) as {
+        sources: Array<{ name: string; enabled: boolean }>;
+      };
+      expect(listJson.sources.find((s) => s.name === 'remoteok')?.enabled).toBe(false);
+      expect(listJson.sources.find((s) => s.name === 'linkedin')?.enabled).toBe(false);
+      expect(listJson.sources.find((s) => s.name === 'remotive')?.enabled).toBe(true);
+
+      // 3. POST /api/sources/sync skips disabled remoteok
+      const enqueued: unknown[] = [];
+      const syncEnv: Bindings = {
+        ...workerEnv,
+        JOBS_QUEUE: {
+          async send(msg: unknown) {
+            enqueued.push(msg);
+          },
+        } as unknown as Queue,
+      };
+      const syncRes = await app.fetch(
+        new Request('http://localhost/api/sources/sync', {
+          method: 'POST',
+          headers: { Origin: 'http://localhost:5173' },
+        }),
+        syncEnv,
+      );
+      expect(syncRes.status).toBe(200);
+      const syncJson = (await syncRes.json()) as { ok: boolean; sources: string[] };
+      expect(syncJson.sources).toEqual(['remotive', 'greenhouse']);
+      expect(enqueued).toEqual([{ source: 'remotive' }, { source: 'greenhouse' }]);
+
+      // 4. Re-enable remoteok and linkedin
+      await app.fetch(
+        new Request('http://localhost/api/sources/enabled', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+          body: JSON.stringify({ source: 'remoteok', enabled: true }),
+        }),
+        workerEnv,
+      );
+      await app.fetch(
+        new Request('http://localhost/api/sources/enabled', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+          body: JSON.stringify({ source: 'linkedin', enabled: true }),
+        }),
+        workerEnv,
+      );
+
+      const listAfterRes = await app.fetch(new Request('http://localhost/api/sources'), workerEnv);
+      const listAfterJson = (await listAfterRes.json()) as {
+        sources: Array<{ name: string; enabled: boolean }>;
+      };
+      expect(listAfterJson.sources.find((s) => s.name === 'remoteok')?.enabled).toBe(true);
+      expect(listAfterJson.sources.find((s) => s.name === 'linkedin')?.enabled).toBe(true);
+    });
   });
 });

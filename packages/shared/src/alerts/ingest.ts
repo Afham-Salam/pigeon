@@ -8,6 +8,8 @@ import { detectPortal, parseAlertEmail } from './parsers/index.js';
 import { handleParserHealth } from './parser-health.js';
 import { cleanTrackingUrl } from './tracking-cleaner.js';
 import { computeDedupeKey, normalizeCompanyName } from '../sources/dedupe.js';
+import { isSourceDisabled } from '../sources/ingest.js';
+import type { KVNamespaceLike } from '../sources/types.js';
 import { parseSalary } from '../sources/salary.js';
 import { stripHtml } from '../sources/html-utils.js';
 
@@ -23,6 +25,7 @@ export interface AlertIngestEnvelope {
 
 export interface AlertIngestOptions {
   db: D1LikeDatabase;
+  kv?: KVNamespaceLike | undefined;
   envelope?: AlertIngestEnvelope | undefined;
   configuredForwardingAddress?: string | undefined;
   notifier?: Notifier | undefined;
@@ -33,7 +36,7 @@ export async function ingestAlertEmail(
   rawEmail: ReadableStream<Uint8Array> | ArrayBuffer | Uint8Array | string,
   options: AlertIngestOptions,
 ): Promise<AlertIngestResult> {
-  const { db, envelope, configuredForwardingAddress, notifier } = options;
+  const { db, kv, envelope, configuredForwardingAddress, notifier } = options;
   const nowIso = options.nowIso || new Date().toISOString();
 
   // 1. Parse email using PostalMime
@@ -140,6 +143,20 @@ export async function ingestAlertEmail(
 
   // 4. Detect portal from the original From: address
   const portal: PortalType = detectPortal(originalFromAddress);
+
+  if (kv && (await isSourceDisabled(portal, kv))) {
+    return {
+      portal,
+      dropped: true,
+      dropReason: 'source_disabled',
+      jobsFound: 0,
+      newJobs: 0,
+      duplicates: 0,
+      emptyStreak: 0,
+      isSuspect: false,
+      untrusted: false,
+    };
+  }
 
   // 5. Parse jobs from HTML (and optional plain-text sibling when available)
   const htmlContent = email.html || email.text || '';

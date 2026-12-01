@@ -24,25 +24,84 @@ export const DEFAULT_ENABLED_SOURCES = [
   'workingnomads',
 ];
 
-export async function getEnabledSources(kv?: KVNamespaceLike): Promise<string[]> {
-  if (kv) {
-    const raw = await kv.get('sources:enabled');
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map(String);
-        }
-      } catch {
-        const list = raw
+export const SOURCES_ENABLED_KV_KEY = 'sources:enabled';
+export const SOURCES_DISABLED_KV_KEY = 'sources:disabled';
+
+async function getConfiguredEnabledSources(kv?: KVNamespaceLike): Promise<string[] | null> {
+  if (!kv) return null;
+  const raw = await kv.get(SOURCES_ENABLED_KV_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return Array.from(new Set(parsed.map(String).map((s) => s.trim()).filter(Boolean)));
+    }
+  } catch {
+    const list = raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (list.length > 0) return Array.from(new Set(list));
+  }
+  return null;
+}
+
+export async function getDisabledSources(kv?: KVNamespaceLike): Promise<string[]> {
+  if (!kv) return [];
+  const raw = await kv.get(SOURCES_DISABLED_KV_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return Array.from(new Set(parsed.map(String).map((s) => s.trim()).filter(Boolean)));
+    }
+  } catch {
+    return Array.from(
+      new Set(
+        raw
           .split(',')
           .map((s) => s.trim())
-          .filter(Boolean);
-        if (list.length > 0) return list;
-      }
-    }
+          .filter(Boolean),
+      ),
+    );
   }
-  return DEFAULT_ENABLED_SOURCES;
+  return [];
+}
+
+export async function isSourceDisabled(
+  sourceName: string,
+  kv?: KVNamespaceLike,
+): Promise<boolean> {
+  if (!kv) return false;
+  const disabled = await getDisabledSources(kv);
+  return disabled.includes(sourceName);
+}
+
+export async function setSourceEnabled(
+  kv: KVNamespaceLike,
+  sourceName: string,
+  enabled: boolean,
+): Promise<{ source: string; enabled: boolean; disabledSources: string[] }> {
+  const disabled = new Set(await getDisabledSources(kv));
+  if (enabled) {
+    disabled.delete(sourceName);
+    const configured = await getConfiguredEnabledSources(kv);
+    if (configured !== null && sourceName in ALL_SOURCES && !configured.includes(sourceName)) {
+      await kv.put(SOURCES_ENABLED_KV_KEY, JSON.stringify([...configured, sourceName]));
+    }
+  } else {
+    disabled.add(sourceName);
+  }
+  const disabledList = Array.from(disabled).sort();
+  await kv.put(SOURCES_DISABLED_KV_KEY, JSON.stringify(disabledList));
+  return { source: sourceName, enabled, disabledSources: disabledList };
+}
+
+export async function getEnabledSources(kv?: KVNamespaceLike): Promise<string[]> {
+  const configured = await getConfiguredEnabledSources(kv);
+  const base = configured ?? DEFAULT_ENABLED_SOURCES;
+  const disabled = new Set(await getDisabledSources(kv));
+  return base.filter((s) => !disabled.has(s));
 }
 
 export interface IngestOptions {
@@ -104,6 +163,20 @@ export async function ingestSource(
 ): Promise<IngestResult> {
   const nowMs = options.now ?? Date.now();
   const nowIso = new Date(nowMs).toISOString();
+
+  // 0. Respect disabled source toggle
+  if (options.kv && (await isSourceDisabled(sourceName, options.kv))) {
+    return {
+      source: sourceName,
+      skipped: true,
+      skipReason: 'source_disabled',
+      fetched: 0,
+      newJobs: 0,
+      duplicates: 0,
+      failed: 0,
+      isHalfOpenTrial: false,
+    };
+  }
 
   // 1. Check circuit breaker state
   const circuit = await checkCircuit(sourceName, options.db, nowMs);

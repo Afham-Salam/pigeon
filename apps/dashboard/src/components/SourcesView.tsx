@@ -1,5 +1,17 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { AlertTriangle, Building, Globe, Info, Loader2, Mail, Radio, RefreshCw, Zap } from 'lucide-react';
+import {
+  AlertTriangle,
+  Building,
+  Globe,
+  Info,
+  Loader2,
+  Mail,
+  Power,
+  PowerOff,
+  Radio,
+  RefreshCw,
+  Zap,
+} from 'lucide-react';
 import { Button } from './ui/Button.js';
 import { StatusChip } from './ui/StatusChip.js';
 import { SourceLogo, getSourceDisplayName } from './ui/SourceLogo.js';
@@ -8,6 +20,7 @@ import { apiFetch } from '../api.js';
 export interface SourceStatusItem {
   name: string;
   kind: 'api' | 'ats' | 'alert_email';
+  enabled?: boolean;
   circuit_state: 'closed' | 'half-open' | 'open';
   failure_count: number;
   last_run: string | null;
@@ -25,7 +38,7 @@ interface Props {
   apiBase?: string;
 }
 
-type FilterKind = 'all' | 'alert_email' | 'ats' | 'api';
+type FilterKind = 'all' | 'alert_email' | 'ats' | 'api' | 'disabled';
 
 export function SourcesView({ apiBase = '' }: Props): React.JSX.Element {
   const [sources, setSources] = useState<SourceStatusItem[]>([]);
@@ -45,6 +58,33 @@ export function SourcesView({ apiBase = '' }: Props): React.JSX.Element {
   const [editingSlugSource, setEditingSlugSource] = useState<string | null>(null);
   const [slugInputText, setSlugInputText] = useState('');
   const [savingSlugs, setSavingSlugs] = useState(false);
+  const [togglingSource, setTogglingSource] = useState<string | null>(null);
+
+  const handleToggleSource = async (sourceName: string, nextEnabled: boolean) => {
+    try {
+      setTogglingSource(sourceName);
+      setError(null);
+      const res = await apiFetch(`${apiBase}/api/sources/enabled`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source: sourceName, enabled: nextEnabled }),
+      });
+      if (!res.ok) {
+        throw new Error(`Failed to update source (${res.status})`);
+      }
+      setSources((prev) =>
+        prev.map((s) => (s.name === sourceName ? { ...s, enabled: nextEnabled } : s)),
+      );
+      setSyncFeedback(
+        `${getSourceDisplayName(sourceName)} ${nextEnabled ? 'enabled' : 'disabled'}.`,
+      );
+      setTimeout(() => setSyncFeedback(null), 4000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setTogglingSource(null);
+    }
+  };
 
   const openCircuitsCount = useMemo(
     () => sources.filter((s) => s.circuit_state === 'open').length,
@@ -192,7 +232,11 @@ export function SourcesView({ apiBase = '' }: Props): React.JSX.Element {
   const filteredSources = useMemo(() => {
     const q = sourceSearch.trim().toLowerCase();
     return sources.filter((s) => {
-      if (selectedFilter !== 'all' && s.kind !== selectedFilter) return false;
+      if (selectedFilter === 'disabled') {
+        if (s.enabled !== false) return false;
+      } else if (selectedFilter !== 'all' && s.kind !== selectedFilter) {
+        return false;
+      }
       if (q && !s.name.toLowerCase().includes(q) && !getSourceDisplayName(s.name).toLowerCase().includes(q)) {
         return false;
       }
@@ -206,6 +250,7 @@ export function SourcesView({ apiBase = '' }: Props): React.JSX.Element {
       alert_email: sources.filter((s) => s.kind === 'alert_email').length,
       ats: sources.filter((s) => s.kind === 'ats').length,
       api: sources.filter((s) => s.kind === 'api').length,
+      disabled: sources.filter((s) => s.enabled === false).length,
     }),
     [sources],
   );
@@ -376,6 +421,7 @@ export function SourcesView({ apiBase = '' }: Props): React.JSX.Element {
               { id: 'alert_email', label: 'Alert Emails', count: counts.alert_email },
               { id: 'ats', label: 'ATS Endpoints', count: counts.ats },
               { id: 'api', label: 'Job APIs & Feeds', count: counts.api },
+              { id: 'disabled', label: 'Disabled', count: counts.disabled },
             ] as const
           ).map((tab) => (
             <button
@@ -416,17 +462,20 @@ export function SourcesView({ apiBase = '' }: Props): React.JSX.Element {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {filteredSources.map((src) => {
+            const isEnabled = src.enabled !== false;
             const isSuspect = Boolean(src.is_suspect || (src.parser_empty_streak ?? 0) >= 3);
 
             return (
               <div
                 key={src.name}
-                className={`bg-surface rounded-[6px] border p-5 space-y-3 transition-colors ${
-                  isSuspect
-                    ? 'border-state-warn-border ring-1 ring-state-warn-border'
-                    : src.circuit_state === 'open'
-                      ? 'border-state-danger-border ring-1 ring-state-danger-border'
-                      : 'border-border'
+                className={`rounded-[6px] border p-5 space-y-3 transition-colors ${
+                  !isEnabled
+                    ? 'bg-surface-subtle/50 border-border opacity-80'
+                    : isSuspect
+                      ? 'bg-surface border-state-warn-border ring-1 ring-state-warn-border'
+                      : src.circuit_state === 'open'
+                        ? 'bg-surface border-state-danger-border ring-1 ring-state-danger-border'
+                        : 'bg-surface border-border'
                 }`}
               >
                 {/* Header line */}
@@ -449,11 +498,15 @@ export function SourcesView({ apiBase = '' }: Props): React.JSX.Element {
                       </div>
                     </div>
                   </div>
-                  <StatusChip
-                    status={src.circuit_state}
-                    label={`Circuit: ${src.circuit_state}`}
-                    size="sm"
-                  />
+                  {isEnabled ? (
+                    <StatusChip
+                      status={src.circuit_state}
+                      label={`Circuit: ${src.circuit_state}`}
+                      size="sm"
+                    />
+                  ) : (
+                    <StatusChip variant="unknown" label="Disabled" size="sm" />
+                  )}
                 </div>
 
                 {/* Parser Health Warning Banner */}
@@ -610,6 +663,26 @@ export function SourcesView({ apiBase = '' }: Props): React.JSX.Element {
                       )}
                     </div>
                   )}
+
+                  <div className="pt-2 border-t border-border-subtle flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-fg-muted">
+                      {isEnabled ? 'Active in sync' : 'Disabled — skipped on sync'}
+                    </span>
+                    <Button
+                      variant={isEnabled ? 'secondary' : 'primary'}
+                      size="xs"
+                      icon={isEnabled ? PowerOff : Power}
+                      loading={togglingSource === src.name}
+                      aria-label={
+                        isEnabled
+                          ? `Disable ${getSourceDisplayName(src.name)}`
+                          : `Enable ${getSourceDisplayName(src.name)}`
+                      }
+                      onClick={() => void handleToggleSource(src.name, !isEnabled)}
+                    >
+                      {isEnabled ? 'Disable' : 'Enable'}
+                    </Button>
+                  </div>
                 </div>
               </div>
             );

@@ -18,7 +18,13 @@ import {
   workingNomadsAdapter,
   parseRssXml,
 } from './index.js';
-import { ingestSource } from './ingest.js';
+import {
+  ingestSource,
+  getEnabledSources,
+  getDisabledSources,
+  setSourceEnabled,
+  isSourceDisabled,
+} from './ingest.js';
 import type { D1LikeDatabase } from '../state-machine.js';
 import type { KVNamespaceLike } from './types.js';
 
@@ -1400,5 +1406,62 @@ describe('Job Source Adapters - Fixture Normalization', () => {
     expect(String(remotiveFetch.mock.calls[0]?.[0])).toBe(
       'https://remotive.com/api/remote-jobs?search=flutter',
     );
+  });
+
+  it('setSourceEnabled disables/enables sources in KV and ingestSource skips disabled sources', async () => {
+    const store = new Map<string, string>();
+    const kv: KVNamespaceLike = {
+      get: async (k) => store.get(k) ?? null,
+      put: async (k, v) => {
+        store.set(k, v);
+      },
+    };
+
+    // Initially all default sources enabled, none disabled
+    expect(await getDisabledSources(kv)).toEqual([]);
+    const initialEnabled = await getEnabledSources(kv);
+    expect(initialEnabled).toContain('remoteok');
+
+    // Disable remoteok
+    const resDisable = await setSourceEnabled(kv, 'remoteok', false);
+    expect(resDisable.enabled).toBe(false);
+    expect(resDisable.disabledSources).toEqual(['remoteok']);
+    expect(await isSourceDisabled('remoteok', kv)).toBe(true);
+    expect(await getEnabledSources(kv)).not.toContain('remoteok');
+
+    // ingestSource skips disabled source without fetching
+    const fetchSpy = vi.fn();
+    const dummyDb: D1LikeDatabase = {
+      prepare: () => ({
+        bind: () => ({
+          first: async () => null,
+          all: async () => ({ results: [] }),
+          run: async () => ({ success: true }),
+        }),
+      }),
+      batch: async () => [],
+    };
+    const skipRes = await ingestSource('remoteok', {
+      db: dummyDb,
+      kv,
+      fetchFn: fetchSpy,
+    });
+    expect(skipRes.skipped).toBe(true);
+    expect(skipRes.skipReason).toBe('source_disabled');
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Re-enable remoteok
+    const resEnable = await setSourceEnabled(kv, 'remoteok', true);
+    expect(resEnable.enabled).toBe(true);
+    expect(resEnable.disabledSources).toEqual([]);
+    expect(await isSourceDisabled('remoteok', kv)).toBe(false);
+    expect(await getEnabledSources(kv)).toContain('remoteok');
+
+    // Respects explicit sources:enabled list and allows disabling all or re-enabling
+    store.set('sources:enabled', JSON.stringify(['greenhouse']));
+    await setSourceEnabled(kv, 'greenhouse', false);
+    expect(await getEnabledSources(kv)).toEqual([]);
+    await setSourceEnabled(kv, 'remotive', true);
+    expect(await getEnabledSources(kv)).toEqual(['remotive']);
   });
 });

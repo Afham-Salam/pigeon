@@ -4,6 +4,8 @@ import { z } from 'zod';
 import {
   ProfileSchema,
   getEnabledSources,
+  getDisabledSources,
+  setSourceEnabled,
   ingestSource,
   ingestAlertEmail,
   pollGmailAlerts,
@@ -2715,6 +2717,9 @@ app.get('/api/sources', async (c) => {
     { name: 'workingnomads', kind: 'api' },
   ];
 
+  const enabledSourcesSet = new Set(await getEnabledSources(c.env.CONFIG));
+  const disabledSourcesSet = new Set(await getDisabledSources(c.env.CONFIG));
+
   const sourceItems: Array<Record<string, unknown>> = [];
   const handledSources = new Set<string>();
 
@@ -2725,11 +2730,16 @@ app.get('/api/sources', async (c) => {
     const yieldStats = yieldBySource.get(known.name);
     const parserEmptyStreak = dbRow?.parser_empty_streak ?? 0;
     const isSuspect = parserEmptyStreak >= 3 || Boolean(dbRow?.untrusted);
+    const isEnabled =
+      known.kind === 'alert_email'
+        ? !disabledSourcesSet.has(known.name)
+        : enabledSourcesSet.has(known.name) && !disabledSourcesSet.has(known.name);
 
     sourceItems.push({
       name: known.name,
       source: known.name,
       kind: known.kind,
+      enabled: isEnabled,
       circuit_state: (dbRow?.circuit_state as 'closed' | 'half-open' | 'open') || 'closed',
       failure_count: dbRow?.consecutive_failures ?? 0,
       consecutive_failures: dbRow?.consecutive_failures ?? 0,
@@ -2759,6 +2769,7 @@ app.get('/api/sources', async (c) => {
         name: sourceName,
         source: sourceName,
         kind: 'api',
+        enabled: enabledSourcesSet.has(sourceName) && !disabledSourcesSet.has(sourceName),
         circuit_state: (dbRow.circuit_state as 'closed' | 'half-open' | 'open') || 'closed',
         failure_count: dbRow.consecutive_failures ?? 0,
         consecutive_failures: dbRow.consecutive_failures ?? 0,
@@ -3024,6 +3035,45 @@ app.put('/api/sources/slugs', async (c) => {
   return c.json({ ok: true, source, slugs: deduped });
 });
 
+const SourceEnabledBodySchema = z.object({
+  source: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9_-]+$/i),
+  enabled: z.boolean(),
+});
+
+// PUT /api/sources/enabled: Enables or disables a job source (API, ATS, or alert_email)
+app.put('/api/sources/enabled', async (c) => {
+  const rawBody = await c.req.json().catch(() => ({}));
+  const parsed = SourceEnabledBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid source payload' }, 400);
+  }
+  const { source, enabled } = parsed.data;
+  const result = await setSourceEnabled(c.env.CONFIG, source, enabled);
+  try {
+    await c.env.DB.prepare(
+      `INSERT INTO events (id, entity, entity_id, type, payload, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        crypto.randomUUID(),
+        'source',
+        source,
+        enabled ? 'source_enabled' : 'source_disabled',
+        JSON.stringify({ source, enabled }),
+        new Date().toISOString(),
+      )
+      .run();
+  } catch {
+    // Non-blocking audit event
+  }
+  return c.json({ ok: true, ...result });
+});
+
 // POST /api/sources/sync: Triggers immediate ingestion across all enabled sources
 app.post('/api/sources/sync', async (c) => {
   const enabledSources = await enqueueSourcesForIngestion(c.env);
@@ -3076,6 +3126,7 @@ app.post('/api/alerts/sync', async (c) => {
 
   const result = await pollGmailAlerts({
     db: c.env.DB,
+    kv: c.env.CONFIG,
     gmailSender,
     notifier,
   });
@@ -4526,6 +4577,7 @@ app.post('/api/dev/feed-eml', async (c) => {
   const notifier = await createWorkerNotifier(c.env, appConfig);
   const result = await ingestAlertEmail(rawEml, {
     db: c.env.DB,
+    kv: c.env.CONFIG,
     envelope: {
       from: configuredForwardingAddress || 'user@example.com',
       to: 'alerts@local.test',
@@ -4917,6 +4969,7 @@ export default {
 
             const pollRes = await pollGmailAlerts({
               db: env.DB,
+              kv: env.CONFIG,
               gmailSender,
               notifier,
             });
@@ -4961,6 +5014,7 @@ export default {
 
     await ingestAlertEmail(message.raw, {
       db: env.DB,
+      kv: env.CONFIG,
       envelope: {
         from: message.from,
         to: message.to,

@@ -1,10 +1,12 @@
 import type { D1LikeDatabase } from '../state-machine.js';
 import type { Notifier } from '../notifier.js';
 import type { GmailSender } from '../google/types.js';
+import type { KVNamespaceLike } from '../sources/types.js';
 import { ingestAlertEmail } from './ingest.js';
 
 export interface PollGmailAlertsOptions {
   db: D1LikeDatabase;
+  kv?: KVNamespaceLike | undefined;
   gmailSender: GmailSender;
   notifier?: Notifier | undefined;
   nowIso?: string | undefined;
@@ -35,6 +37,7 @@ export async function pollGmailAlerts(
 ): Promise<PollGmailAlertsResult> {
   const {
     db,
+    kv,
     gmailSender,
     notifier,
     nowIso = new Date().toISOString(),
@@ -106,6 +109,7 @@ export async function pollGmailAlerts(
       // 3. Ingest into Pigeon database (direct mailbox ingestion, no forwarding envelope)
       const ingestRes = await ingestAlertEmail(rawBytes, {
         db,
+        kv,
         notifier,
         nowIso,
       });

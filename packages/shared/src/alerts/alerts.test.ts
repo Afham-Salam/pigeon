@@ -14,6 +14,7 @@ import {
   handleParserHealth,
   ingestAlertEmail,
   pollGmailAlerts,
+  setSourceEnabled,
   type Notifier,
 } from '../index.js';
 import type { D1LikeDatabase } from '../state-machine.js';
@@ -1699,6 +1700,30 @@ Content-Type: text/html; charset=UTF-8
       expect(result.success).toBe(false);
       expect(result.errors).toBe(1);
       expect(result.reason).toContain('Gmail 503');
+    });
+
+    it('drops alert emails when the portal source is disabled in KV', async () => {
+      const { db, jobs } = createMockDb();
+      const kvStore = new Map<string, string>();
+      const kv = {
+        get: async (k: string) => kvStore.get(k) ?? null,
+        put: async (k: string, v: string) => {
+          kvStore.set(k, v);
+        },
+      };
+
+      await setSourceEnabled(kv, 'linkedin', false);
+
+      const res = await ingestAlertEmail(LINKEDIN_EML_FIXTURE, {
+        db,
+        kv,
+      });
+
+      expect(res.portal).toBe('linkedin');
+      expect(res.dropped).toBe(true);
+      expect(res.dropReason).toBe('source_disabled');
+      expect(res.newJobs).toBe(0);
+      expect(jobs.size).toBe(0);
     });
   });
 });
