@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { History, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from './ui/Button.js';
+import { Select } from './ui/Select.js';
 import { StatusChip } from './ui/StatusChip.js';
 import { apiFetch } from '../api.js';
 
@@ -90,19 +91,20 @@ export function EventsView({ apiBase = '' }: Props): React.JSX.Element {
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
-          <select
+          <Select
             aria-label="Filter by audit entity"
             value={entityFilter}
-            onChange={(e) => setEntityFilter(e.target.value)}
-            className="w-full sm:w-auto text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <option value="">All Entities</option>
-            <option value="settings">settings</option>
-            <option value="application">application</option>
-            <option value="job">job</option>
-            <option value="auth">auth</option>
-            <option value="source">source</option>
-          </select>
+            onChange={setEntityFilter}
+            className="w-full sm:w-auto sm:min-w-[140px]"
+            options={[
+              { value: '', label: 'All Entities' },
+              { value: 'settings', label: 'settings' },
+              { value: 'application', label: 'application' },
+              { value: 'job', label: 'job' },
+              { value: 'auth', label: 'auth' },
+              { value: 'source', label: 'source' },
+            ]}
+          />
 
           <input
             type="text"
@@ -113,7 +115,13 @@ export function EventsView({ apiBase = '' }: Props): React.JSX.Element {
             className="w-full sm:w-auto sm:min-w-[280px] text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           />
 
-          <Button variant="secondary" size="sm" icon={RefreshCw} onClick={() => void loadEvents()} className="self-start sm:self-auto shrink-0">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={RefreshCw}
+            onClick={() => void loadEvents()}
+            className="self-start sm:self-auto shrink-0"
+          >
             Refresh
           </Button>
         </div>

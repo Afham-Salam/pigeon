@@ -16,6 +16,7 @@ import {
   RotateCw,
 } from 'lucide-react';
 import { Button } from './ui/Button.js';
+import { Select } from './ui/Select.js';
 import { StatusChip } from './ui/StatusChip.js';
 import { SecretSettingField } from './SecretSettingField.js';
 import { ConfirmationModal } from './ConfirmationModal.js';
@@ -109,7 +110,10 @@ export function IntegrationsSettings({
 
     const providerVal = getSummary('LLM_PROVIDER')?.value;
     setLlmProvider(providerVal === 'gemini' ? 'gemini' : 'workers-ai');
-    setLlmModel(getSummary('LLM_MODEL')?.value || (providerVal === 'gemini' ? 'gemini-3.5-flash-lite' : '@cf/meta/llama-3.2-3b-instruct'));
+    setLlmModel(
+      getSummary('LLM_MODEL')?.value ||
+        (providerVal === 'gemini' ? 'gemini-3.5-flash-lite' : '@cf/meta/llama-3.2-3b-instruct'),
+    );
 
     setTelegramChatId(getSummary('TELEGRAM_CHAT_ID')?.value || '');
 
@@ -979,8 +983,13 @@ export function IntegrationsSettings({
               )}
             </div>
             <div className="text-[11px] font-mono whitespace-pre-wrap break-words opacity-90">
-              {llmTestResult.message.replace(/^LLM test completion (succeeded with|failed:)\s*/i, '') ||
-                (llmTestResult.ok ? 'Connection verified successfully.' : 'Unable to complete test request.')}
+              {llmTestResult.message.replace(
+                /^LLM test completion (succeeded with|failed:)\s*/i,
+                '',
+              ) ||
+                (llmTestResult.ok
+                  ? 'Connection verified successfully.'
+                  : 'Unable to complete test request.')}
             </div>
           </div>
         )}
@@ -993,12 +1002,12 @@ export function IntegrationsSettings({
             >
               LLM Provider
             </label>
-            <select
+            <Select
               id="llm-provider-select"
               value={llmProvider}
               disabled={disabled}
-              onChange={(e) => {
-                const nextProvider = e.target.value as 'workers-ai' | 'gemini';
+              className="w-full"
+              onChange={(nextProvider) => {
                 setLlmProvider(nextProvider);
                 if (nextProvider === 'workers-ai' && !llmModel.startsWith('@cf/')) {
                   setLlmModel('@cf/meta/llama-3.2-3b-instruct');
@@ -1006,13 +1015,14 @@ export function IntegrationsSettings({
                   setLlmModel('gemini-3.5-flash-lite');
                 }
               }}
-              className="w-full text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <option value="workers-ai">
-                Cloudflare Workers AI (Default, No API Key Required)
-              </option>
-              <option value="gemini">Google Gemini (Requires API Key)</option>
-            </select>
+              options={[
+                {
+                  value: 'workers-ai',
+                  label: 'Cloudflare Workers AI (Default, No API Key Required)',
+                },
+                { value: 'gemini', label: 'Google Gemini (Requires API Key)' },
+              ]}
+            />
           </div>
 
           <div>

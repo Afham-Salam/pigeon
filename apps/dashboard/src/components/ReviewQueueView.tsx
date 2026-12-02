@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Button } from './ui/Button.js';
+import { Select } from './ui/Select.js';
 import { StatusChip } from './ui/StatusChip.js';
 import { WorkplaceBadge, getWorkplaceType } from './ui/WorkplaceBadge.js';
 import { useDialog } from './ui/DialogProvider.js';
@@ -503,14 +504,28 @@ export function ReviewQueueView({ apiBase = '', onActionComplete }: Props): Reac
   // Keyboard shortcuts for Review Queue
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && selectedItem && queueMode === 'pending') {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key === 'Enter' &&
+        selectedItem &&
+        queueMode === 'pending'
+      ) {
         e.preventDefault();
         void handleSaveLetter();
         return;
       }
 
-      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        (typeof target?.closest === 'function' &&
+          target.closest('[role="combobox"], [role="listbox"]'))
+      ) {
+        return;
+      }
 
       const idx = displayedItems.findIndex((it) => it.id === selectedId);
       if (e.key === 'j') {
@@ -675,19 +690,18 @@ export function ReviewQueueView({ apiBase = '', onActionComplete }: Props): Reac
               <h3 className="text-[12px] font-medium uppercase tracking-wider text-fg-muted">
                 Applications ({displayedItems.length})
               </h3>
-              <select
+              <Select
                 aria-label="Filter by workplace type"
+                size="xs"
                 value={workplaceFilter}
-                onChange={(e) =>
-                  setWorkplaceFilter(e.target.value as 'all' | 'remote' | 'hybrid' | 'onsite')
-                }
-                className="text-[11px] px-2 py-0.5 rounded-[4px] border border-border bg-surface text-fg focus-visible:outline-none"
-              >
-                <option value="all">All</option>
-                <option value="remote">Remote</option>
-                <option value="hybrid">Hybrid</option>
-                <option value="onsite">On-site</option>
-              </select>
+                onChange={setWorkplaceFilter}
+                options={[
+                  { value: 'all', label: 'All' },
+                  { value: 'remote', label: 'Remote' },
+                  { value: 'hybrid', label: 'Hybrid' },
+                  { value: 'onsite', label: 'On-site' },
+                ]}
+              />
             </div>
             <div className="space-y-2 max-h-[720px] overflow-y-auto pr-1">
               {displayedItems.map((it) => {
@@ -884,21 +898,21 @@ export function ReviewQueueView({ apiBase = '', onActionComplete }: Props): Reac
                     >
                       Attached Resume
                     </label>
-                    <select
+                    <Select
                       id="attached-resume-select"
                       aria-label="Attached Resume"
                       value={selectedItem.resume_id || ''}
-                      onChange={(e) => void handleChangeResume(e.target.value)}
+                      onChange={(val) => void handleChangeResume(val)}
                       disabled={queueMode === 'outbox'}
-                      className="w-full text-[13px] font-medium p-2 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    >
-                      <option value="">No Resume Attached</option>
-                      {resumes.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.label} {r.is_default ? '(Default)' : ''} — [{r.tags.join(', ')}]
-                        </option>
-                      ))}
-                    </select>
+                      className="w-full font-medium"
+                      options={[
+                        { value: '', label: 'No Resume Attached' },
+                        ...resumes.map((r) => ({
+                          value: r.id,
+                          label: `${r.label}${r.is_default ? ' (Default)' : ''} — [${r.tags.join(', ')}]`,
+                        })),
+                      ]}
+                    />
                   </div>
 
                   {/* Guardrail Validator Errors Banner */}

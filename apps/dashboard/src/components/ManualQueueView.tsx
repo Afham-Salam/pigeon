@@ -20,6 +20,7 @@ import {
   Square,
 } from 'lucide-react';
 import { Button } from './ui/Button.js';
+import { Select } from './ui/Select.js';
 import { AlertModal, PromptModal } from './ui/ModalShell.js';
 import { StatusChip } from './ui/StatusChip.js';
 import { SourceLogo, getSourceDisplayName } from './ui/SourceLogo.js';
@@ -318,8 +319,7 @@ export function ManualQueueView({ apiBase = '', onActionComplete }: Props): Reac
 
   const handleSendByEmail = async () => {
     if (!kit || !kit.contact_email) return;
-    const isRisky =
-      kit.contact_source === 'guessed' || kit.route_reason === 'FREEMAIL_CONTACT';
+    const isRisky = kit.contact_source === 'guessed' || kit.route_reason === 'FREEMAIL_CONTACT';
     const confirmed = await dialog.confirm({
       title: isRisky ? 'Send to Unverified / Guessed Email?' : 'Switch to Email & Approve?',
       message: isRisky
@@ -523,8 +523,15 @@ export function ManualQueueView({ apiBase = '', onActionComplete }: Props): Reac
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (showSkipModal || alertState) return;
-      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        (typeof target?.closest === 'function' &&
+          target.closest('[role="combobox"], [role="listbox"]'))
+      ) {
         return;
       }
 
@@ -910,19 +917,19 @@ export function ManualQueueView({ apiBase = '', onActionComplete }: Props): Reac
           </button>
         </div>
 
-        <select
+        <Select
           aria-label="Filter manual queue by workplace type"
+          size="sm"
           value={workplaceFilter}
-          onChange={(e) =>
-            setWorkplaceFilter(e.target.value as 'all' | 'remote' | 'hybrid' | 'onsite')
-          }
-          className="text-[12px] px-2.5 py-1 rounded-[4px] border border-border bg-surface text-fg focus-visible:outline-none self-start sm:self-auto shrink-0 mb-1"
-        >
-          <option value="all">All Workplaces</option>
-          <option value="remote">Remote Only</option>
-          <option value="hybrid">Hybrid Only</option>
-          <option value="onsite">On-site Only</option>
-        </select>
+          onChange={setWorkplaceFilter}
+          className="self-start sm:self-auto shrink-0 mb-1"
+          options={[
+            { value: 'all', label: 'All Workplaces' },
+            { value: 'remote', label: 'Remote Only' },
+            { value: 'hybrid', label: 'Hybrid Only' },
+            { value: 'onsite', label: 'On-site Only' },
+          ]}
+        />
       </div>
 
       {/* Main Split: Queue List on Left, Kit Panel on Right */}

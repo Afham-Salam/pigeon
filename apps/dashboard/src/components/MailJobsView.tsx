@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Button } from './ui/Button.js';
+import { Select } from './ui/Select.js';
 import { StatusChip } from './ui/StatusChip.js';
 import { SourceLogo } from './ui/SourceLogo.js';
 import { WorkplaceBadge, getWorkplaceType } from './ui/WorkplaceBadge.js';
@@ -158,9 +159,7 @@ export function MailJobsView({ apiBase = '', onNavigateTab }: Props): React.JSX.
       setTimeout(() => setSyncFeedback(null), 5000);
       await loadJobs();
     } catch (err) {
-      setSyncFeedback(
-        `Promote failed: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      setSyncFeedback(`Promote failed: ${err instanceof Error ? err.message : String(err)}`);
       setTimeout(() => setSyncFeedback(null), 5000);
     } finally {
       setCreatingAppJobId(null);
@@ -222,7 +221,16 @@ export function MailJobsView({ apiBase = '', onNavigateTab }: Props): React.JSX.
     } finally {
       setLoading(false);
     }
-  }, [apiBase, sourceKind, sourceFilter, statusFilter, minScoreFilter, sortOrder, search, pageLimit]);
+  }, [
+    apiBase,
+    sourceKind,
+    sourceFilter,
+    statusFilter,
+    minScoreFilter,
+    sortOrder,
+    search,
+    pageLimit,
+  ]);
 
   useEffect(() => {
     void loadJobs();
@@ -255,7 +263,9 @@ export function MailJobsView({ apiBase = '', onNavigateTab }: Props): React.JSX.
         setTimeout(() => setSyncFeedback(null), 6000);
       } else {
         const errJson = await res.json().catch(() => ({}));
-        setSyncFeedback(`Gmail sync failed: ${(errJson as { error?: string }).error || res.statusText}`);
+        setSyncFeedback(
+          `Gmail sync failed: ${(errJson as { error?: string }).error || res.statusText}`,
+        );
         setTimeout(() => setSyncFeedback(null), 6000);
       }
     } catch (err) {
@@ -282,11 +292,13 @@ export function MailJobsView({ apiBase = '', onNavigateTab }: Props): React.JSX.
         <div>
           <div className="flex items-center gap-2">
             <Mail size={18} className="text-accent shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <h2 className="text-[16px] font-semibold text-fg">Mail Parsed Jobs & AI Match Scoring</h2>
+            <h2 className="text-[16px] font-semibold text-fg">
+              Mail Parsed Jobs & AI Match Scoring
+            </h2>
           </div>
           <p className="text-[13px] text-fg-muted mt-1">
-            Browse all job postings extracted from email alerts (WhatJobs, beBee, LinkedIn, Indeed, etc.)
-            and inspect their full AI match breakdown and scoring reasons.
+            Browse all job postings extracted from email alerts (WhatJobs, beBee, LinkedIn, Indeed,
+            etc.) and inspect their full AI match breakdown and scoring reasons.
           </p>
         </div>
 
@@ -341,19 +353,29 @@ export function MailJobsView({ apiBase = '', onNavigateTab }: Props): React.JSX.
       {/* Metrics Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-surface p-3.5 rounded-[6px] border border-border">
-          <div className="text-[11px] font-medium text-fg-muted uppercase tracking-wider">Total in View</div>
+          <div className="text-[11px] font-medium text-fg-muted uppercase tracking-wider">
+            Total in View
+          </div>
           <div className="text-[20px] font-semibold text-fg mt-1">{total}</div>
         </div>
         <div className="bg-surface p-3.5 rounded-[6px] border border-border">
-          <div className="text-[11px] font-medium text-state-ok-fg uppercase tracking-wider">Matches (≥ 65)</div>
-          <div className="text-[20px] font-semibold text-state-ok-fg mt-1">{metrics.highMatches}</div>
+          <div className="text-[11px] font-medium text-state-ok-fg uppercase tracking-wider">
+            Matches (≥ 65)
+          </div>
+          <div className="text-[20px] font-semibold text-state-ok-fg mt-1">
+            {metrics.highMatches}
+          </div>
         </div>
         <div className="bg-surface p-3.5 rounded-[6px] border border-border">
-          <div className="text-[11px] font-medium text-accent uppercase tracking-wider">Routed to Apply</div>
+          <div className="text-[11px] font-medium text-accent uppercase tracking-wider">
+            Routed to Apply
+          </div>
           <div className="text-[20px] font-semibold text-accent mt-1">{metrics.routed}</div>
         </div>
         <div className="bg-surface p-3.5 rounded-[6px] border border-border">
-          <div className="text-[11px] font-medium text-fg-muted uppercase tracking-wider">Filtered / Skipped</div>
+          <div className="text-[11px] font-medium text-fg-muted uppercase tracking-wider">
+            Filtered / Skipped
+          </div>
           <div className="text-[20px] font-semibold text-fg-muted mt-1">
             {metrics.filtered + metrics.skipped}
           </div>
@@ -410,92 +432,114 @@ export function MailJobsView({ apiBase = '', onNavigateTab }: Props): React.JSX.
         {/* Dropdowns */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
           <div>
-            <label htmlFor="portal-filter-select" className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1">
+            <label
+              htmlFor="portal-filter-select"
+              className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1"
+            >
               Source Portal
             </label>
-            <select
+            <Select
               id="portal-filter-select"
               value={sourceFilter}
-              onChange={(e) => setSourceFilter(e.target.value)}
-              className="w-full text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <option value="">All Portals & Sources</option>
-              <optgroup label="Email Alert Portals">
-                <option value="whatjobs">WhatJobs</option>
-                <option value="bebee">beBee</option>
-                <option value="linkedin">LinkedIn</option>
-                <option value="indeed">Indeed</option>
-                <option value="naukri">Naukri</option>
-                <option value="wellfound">Wellfound</option>
-                <option value="otta">Otta</option>
-                <option value="ziprecruiter">ZipRecruiter</option>
-                <option value="dice">Dice</option>
-                <option value="glassdoor">Glassdoor</option>
-                <option value="instahyre">Instahyre</option>
-                <option value="foundit">Foundit</option>
-                <option value="ambitionbox">AmbitionBox</option>
-                <option value="cutshort">Cutshort</option>
-              </optgroup>
-              <optgroup label="Direct ATS & APIs">
-                <option value="greenhouse">Greenhouse</option>
-                <option value="lever">Lever</option>
-                <option value="ashby">Ashby</option>
-                <option value="jobicy">Jobicy</option>
-                <option value="remoteok">RemoteOK</option>
-                <option value="remotive">Remotive</option>
-                <option value="hiring_hn">Hacker News</option>
-              </optgroup>
-            </select>
+              onChange={setSourceFilter}
+              className="w-full"
+              options={[
+                { value: '', label: 'All Portals & Sources' },
+                {
+                  label: 'Email Alert Portals',
+                  options: [
+                    { value: 'whatjobs', label: 'WhatJobs' },
+                    { value: 'bebee', label: 'beBee' },
+                    { value: 'linkedin', label: 'LinkedIn' },
+                    { value: 'indeed', label: 'Indeed' },
+                    { value: 'naukri', label: 'Naukri' },
+                    { value: 'wellfound', label: 'Wellfound' },
+                    { value: 'otta', label: 'Otta' },
+                    { value: 'ziprecruiter', label: 'ZipRecruiter' },
+                    { value: 'dice', label: 'Dice' },
+                    { value: 'glassdoor', label: 'Glassdoor' },
+                    { value: 'instahyre', label: 'Instahyre' },
+                    { value: 'foundit', label: 'Foundit' },
+                    { value: 'ambitionbox', label: 'AmbitionBox' },
+                    { value: 'cutshort', label: 'Cutshort' },
+                  ],
+                },
+                {
+                  label: 'Direct ATS & APIs',
+                  options: [
+                    { value: 'greenhouse', label: 'Greenhouse' },
+                    { value: 'lever', label: 'Lever' },
+                    { value: 'ashby', label: 'Ashby' },
+                    { value: 'jobicy', label: 'Jobicy' },
+                    { value: 'remoteok', label: 'RemoteOK' },
+                    { value: 'remotive', label: 'Remotive' },
+                    { value: 'hiring_hn', label: 'Hacker News' },
+                  ],
+                },
+              ]}
+            />
           </div>
 
           <div>
-            <label htmlFor="status-filter-select" className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1">
+            <label
+              htmlFor="status-filter-select"
+              className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1"
+            >
               Evaluation Status
             </label>
-            <select
+            <Select
               id="status-filter-select"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <option value="">All Statuses</option>
-              <option value="routed">Routed to Apply (Score ≥ 65)</option>
-              <option value="filtered_out">Filtered Out (Rule Failed)</option>
-              <option value="skipped">Skipped (Incomplete Data)</option>
-              <option value="new">Pending Evaluation (New)</option>
-            </select>
+              onChange={setStatusFilter}
+              className="w-full"
+              options={[
+                { value: '', label: 'All Statuses' },
+                { value: 'routed', label: 'Routed to Apply (Score ≥ 65)' },
+                { value: 'filtered_out', label: 'Filtered Out (Rule Failed)' },
+                { value: 'skipped', label: 'Skipped (Incomplete Data)' },
+                { value: 'new', label: 'Pending Evaluation (New)' },
+              ]}
+            />
           </div>
 
           <div>
-            <label htmlFor="min-score-filter-select" className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1">
+            <label
+              htmlFor="min-score-filter-select"
+              className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1"
+            >
               Minimum Score
             </label>
-            <select
+            <Select
               id="min-score-filter-select"
               value={minScoreFilter}
-              onChange={(e) => setMinScoreFilter(e.target.value)}
-              className="w-full text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <option value="">Any Score</option>
-              <option value="80">80+ (Top Matches)</option>
-              <option value="65">65+ (Strong Matches)</option>
-              <option value="50">50+ (Moderate)</option>
-            </select>
+              onChange={setMinScoreFilter}
+              className="w-full"
+              options={[
+                { value: '', label: 'Any Score' },
+                { value: '80', label: '80+ (Top Matches)' },
+                { value: '65', label: '65+ (Strong Matches)' },
+                { value: '50', label: '50+ (Moderate)' },
+              ]}
+            />
           </div>
 
           <div>
-            <label htmlFor="jobs-sort-select" className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1">
+            <label
+              htmlFor="jobs-sort-select"
+              className="block text-[11px] font-medium text-fg-muted uppercase tracking-wider mb-1"
+            >
               Sort Order
             </label>
-            <select
+            <Select
               id="jobs-sort-select"
               value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as 'newest' | 'score_desc')}
-              className="w-full text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <option value="newest">Newest Updated</option>
-              <option value="score_desc">Highest Fit Score</option>
-            </select>
+              onChange={setSortOrder}
+              className="w-full"
+              options={[
+                { value: 'newest', label: 'Newest Updated' },
+                { value: 'score_desc', label: 'Highest Fit Score' },
+              ]}
+            />
           </div>
         </div>
       </div>
@@ -561,10 +605,12 @@ export function MailJobsView({ apiBase = '', onNavigateTab }: Props): React.JSX.
             let scoreLabel = 'No score';
             if (typeof score === 'number') {
               if (score >= 65) {
-                scoreBadgeClass = 'bg-state-ok-bg text-state-ok-fg border-state-ok-border font-bold';
+                scoreBadgeClass =
+                  'bg-state-ok-bg text-state-ok-fg border-state-ok-border font-bold';
                 scoreLabel = `${score}/100`;
               } else if (score >= 40) {
-                scoreBadgeClass = 'bg-state-warn-bg text-state-warn-fg border-state-warn-border font-semibold';
+                scoreBadgeClass =
+                  'bg-state-warn-bg text-state-warn-fg border-state-warn-border font-semibold';
                 scoreLabel = `${score}/100`;
               } else {
                 scoreBadgeClass = 'bg-surface-subtle text-fg-muted border-border';
@@ -599,7 +645,9 @@ export function MailJobsView({ apiBase = '', onNavigateTab }: Props): React.JSX.
                     {/* Prominent Score Badge */}
                     <div
                       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] border text-[12px] ${scoreBadgeClass}`}
-                      title={typeof score === 'number' ? `LLM Match Score: ${score}/100` : undefined}
+                      title={
+                        typeof score === 'number' ? `LLM Match Score: ${score}/100` : undefined
+                      }
                     >
                       {typeof score === 'number' && score >= 65 && (
                         <Sparkles size={12} className="text-state-ok-fg shrink-0" />
@@ -622,7 +670,10 @@ export function MailJobsView({ apiBase = '', onNavigateTab }: Props): React.JSX.
                         className="inline-flex items-center gap-1.5 group"
                       >
                         <span>{job.title}</span>
-                        <ExternalLink size={13} className="text-fg-muted group-hover:text-accent shrink-0" />
+                        <ExternalLink
+                          size={13}
+                          className="text-fg-muted group-hover:text-accent shrink-0"
+                        />
                       </a>
                     ) : (
                       job.title
@@ -653,7 +704,8 @@ export function MailJobsView({ apiBase = '', onNavigateTab }: Props): React.JSX.
                   <div className="p-2.5 rounded-[4px] bg-surface-subtle border border-border text-[12px] text-fg-muted flex items-start gap-2">
                     <Filter size={13} className="text-fg-muted shrink-0 mt-0.5" />
                     <div>
-                      <strong className="text-fg font-medium">Filter Reason:</strong> {job.filter_reason}
+                      <strong className="text-fg font-medium">Filter Reason:</strong>{' '}
+                      {job.filter_reason}
                     </div>
                   </div>
                 )}
@@ -706,7 +758,9 @@ export function MailJobsView({ apiBase = '', onNavigateTab }: Props): React.JSX.
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60">
                   <div className="text-[11px] text-fg-muted font-mono">
                     Route: <span className="text-fg">{job.apply_route || 'none'}</span>
-                    {job.route_reason && <span className="ml-1 text-fg-muted">({job.route_reason})</span>}
+                    {job.route_reason && (
+                      <span className="ml-1 text-fg-muted">({job.route_reason})</span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">

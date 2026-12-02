@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Download, FolderX, Layers, Loader2, Search } from 'lucide-react';
 import { Button } from './ui/Button.js';
+import { Select } from './ui/Select.js';
 import { StatusChip } from './ui/StatusChip.js';
 import { SourceLogo, getSourceDisplayName } from './ui/SourceLogo.js';
 import { WorkplaceBadge, getWorkplaceType } from './ui/WorkplaceBadge.js';
@@ -110,9 +111,16 @@ export function ApplicationsView({ apiBase = '' }: Props): React.JSX.Element {
     }
     if (presetFilter === 'active') {
       list = list.filter((app) =>
-        ['draft', 'needs_review', 'approved', 'sending', 'manual_pending', 'sent', 'manual_applied', 'replied'].includes(
-          app.status,
-        ),
+        [
+          'draft',
+          'needs_review',
+          'approved',
+          'sending',
+          'manual_pending',
+          'sent',
+          'manual_applied',
+          'replied',
+        ].includes(app.status),
       );
     } else if (presetFilter === 'positive') {
       list = list.filter((app) => ['replied', 'interview', 'offer'].includes(app.status));
@@ -127,9 +135,7 @@ export function ApplicationsView({ apiBase = '' }: Props): React.JSX.Element {
   const funnelStats = useMemo(() => {
     const submitted = apps.filter((a) => SUBMITTED_STATUSES.has(a.status)).length;
     const responded = apps.filter((a) => RESPONSE_STATUSES.has(a.status)).length;
-    const interviews = apps.filter(
-      (a) => a.status === 'interview' || a.status === 'offer',
-    ).length;
+    const interviews = apps.filter((a) => a.status === 'interview' || a.status === 'offer').length;
     const offers = apps.filter((a) => a.status === 'offer').length;
     const responseRate = submitted > 0 ? Math.round((responded / submitted) * 100) : 0;
     const interviewRate = submitted > 0 ? Math.round((interviews / submitted) * 100) : 0;
@@ -140,17 +146,14 @@ export function ApplicationsView({ apiBase = '' }: Props): React.JSX.Element {
     if (!outcomeTargetApp) return;
     try {
       setSavingOutcome(true);
-      const res = await apiFetch(
-        `${apiBase}/api/applications/${outcomeTargetApp.id}/outcome`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            status: outcomeChoice,
-            notes: outcomeNotes.trim() || undefined,
-          }),
-        },
-      );
+      const res = await apiFetch(`${apiBase}/api/applications/${outcomeTargetApp.id}/outcome`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: outcomeChoice,
+          notes: outcomeNotes.trim() || undefined,
+        }),
+      });
       if (!res.ok) {
         const errJson = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(errJson.error || `Failed to record outcome (${res.status})`);
@@ -318,15 +321,16 @@ export function ApplicationsView({ apiBase = '' }: Props): React.JSX.Element {
             ))}
           </div>
 
-          <select
+          <Select
             aria-label="Sort applications"
+            size="sm"
             value={sortOrder}
-            onChange={(e) => setSortOrder(e.target.value as 'updated_desc' | 'score_desc')}
-            className="text-[12px] px-2.5 py-1 rounded-[4px] border border-border bg-surface text-fg focus-visible:outline-none"
-          >
-            <option value="updated_desc">Sort: Most Recent</option>
-            <option value="score_desc">Sort: Highest Match Score</option>
-          </select>
+            onChange={setSortOrder}
+            options={[
+              { value: 'updated_desc', label: 'Sort: Most Recent' },
+              { value: 'score_desc', label: 'Sort: Highest Match Score' },
+            ]}
+          />
         </div>
 
         {/* Filter Inputs Grid */}
@@ -348,99 +352,110 @@ export function ApplicationsView({ apiBase = '' }: Props): React.JSX.Element {
             />
           </div>
 
-          <select
+          <Select
             aria-label="Filter by workplace type"
             value={workplaceFilter}
-            onChange={(e) =>
-              setWorkplaceFilter(e.target.value as 'all' | 'remote' | 'hybrid' | 'onsite')
-            }
-            className="w-full text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <option value="all">All Workplaces</option>
-            <option value="remote">Remote Only</option>
-            <option value="hybrid">Hybrid Only</option>
-            <option value="onsite">On-site Only</option>
-          </select>
+            onChange={setWorkplaceFilter}
+            className="w-full"
+            options={[
+              { value: 'all', label: 'All Workplaces' },
+              { value: 'remote', label: 'Remote Only' },
+              { value: 'hybrid', label: 'Hybrid Only' },
+              { value: 'onsite', label: 'On-site Only' },
+            ]}
+          />
 
-          <select
+          <Select
             aria-label="Filter by application status"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <option value="">All Statuses</option>
-            <option value="draft">Draft</option>
-            <option value="needs_review">Needs Review</option>
-            <option value="approved">Approved</option>
-            <option value="sending">Sending</option>
-            <option value="sent">Sent</option>
-            <option value="manual_pending">Manual Pending</option>
-            <option value="manual_applied">Manual Applied</option>
-            <option value="manual_skipped">Manual Skipped</option>
-            <option value="replied">Replied</option>
-            <option value="interview">Interview</option>
-            <option value="offer">Offer</option>
-            <option value="rejected">Rejected</option>
-            <option value="bounced">Bounced</option>
-            <option value="failed">Failed</option>
-            <option value="skipped">Skipped</option>
-          </select>
+            onChange={setStatusFilter}
+            className="w-full"
+            options={[
+              { value: '', label: 'All Statuses' },
+              { value: 'draft', label: 'Draft' },
+              { value: 'needs_review', label: 'Needs Review' },
+              { value: 'approved', label: 'Approved' },
+              { value: 'sending', label: 'Sending' },
+              { value: 'sent', label: 'Sent' },
+              { value: 'manual_pending', label: 'Manual Pending' },
+              { value: 'manual_applied', label: 'Manual Applied' },
+              { value: 'manual_skipped', label: 'Manual Skipped' },
+              { value: 'replied', label: 'Replied' },
+              { value: 'interview', label: 'Interview' },
+              { value: 'offer', label: 'Offer' },
+              { value: 'rejected', label: 'Rejected' },
+              { value: 'bounced', label: 'Bounced' },
+              { value: 'failed', label: 'Failed' },
+              { value: 'skipped', label: 'Skipped' },
+            ]}
+          />
 
-          <select
+          <Select
             aria-label="Filter by application channel"
             value={channelFilter}
-            onChange={(e) => setChannelFilter(e.target.value)}
-            className="w-full text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <option value="">All Channels</option>
-            <option value="email">Email</option>
-            <option value="manual">Manual</option>
-          </select>
+            onChange={setChannelFilter}
+            className="w-full"
+            options={[
+              { value: '', label: 'All Channels' },
+              { value: 'email', label: 'Email' },
+              { value: 'manual', label: 'Manual' },
+            ]}
+          />
 
-          <select
+          <Select
             aria-label="Filter by job source"
             value={sourceFilter}
-            onChange={(e) => setSourceFilter(e.target.value)}
-            className="w-full text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <option value="">All Sources</option>
-            <optgroup label="Alert Emails">
-              <option value="linkedin">LinkedIn</option>
-              <option value="indeed">Indeed</option>
-              <option value="naukri">Naukri</option>
-              <option value="wellfound">Wellfound</option>
-              <option value="otta">Otta</option>
-              <option value="ziprecruiter">ZipRecruiter</option>
-              <option value="dice">Dice</option>
-              <option value="glassdoor">Glassdoor</option>
-              <option value="instahyre">Instahyre</option>
-              <option value="foundit">Foundit</option>
-              <option value="whatjobs">WhatJobs</option>
-              <option value="bebee">beBee</option>
-              <option value="ambitionbox">AmbitionBox</option>
-              <option value="cutshort">Cutshort</option>
-            </optgroup>
-            <optgroup label="ATS Endpoints">
-              <option value="greenhouse">Greenhouse</option>
-              <option value="lever">Lever</option>
-              <option value="ashby">Ashby</option>
-              <option value="smartrecruiters">SmartRecruiters</option>
-              <option value="workable">Workable</option>
-              <option value="breezy">Breezy HR</option>
-              <option value="bamboohr">BambooHR</option>
-              <option value="recruitee">Recruitee</option>
-            </optgroup>
-            <optgroup label="Job APIs & Feeds">
-              <option value="adzuna">Adzuna</option>
-              <option value="remoteok">RemoteOK</option>
-              <option value="remotive">Remotive</option>
-              <option value="weworkremotely">We Work Remotely</option>
-              <option value="hiring_hn">Hacker News</option>
-              <option value="himalayas">Himalayas</option>
-              <option value="jobicy">Jobicy</option>
-              <option value="workingnomads">Working Nomads</option>
-            </optgroup>
-          </select>
+            onChange={setSourceFilter}
+            className="w-full"
+            options={[
+              { value: '', label: 'All Sources' },
+              {
+                label: 'Alert Emails',
+                options: [
+                  { value: 'linkedin', label: 'LinkedIn' },
+                  { value: 'indeed', label: 'Indeed' },
+                  { value: 'naukri', label: 'Naukri' },
+                  { value: 'wellfound', label: 'Wellfound' },
+                  { value: 'otta', label: 'Otta' },
+                  { value: 'ziprecruiter', label: 'ZipRecruiter' },
+                  { value: 'dice', label: 'Dice' },
+                  { value: 'glassdoor', label: 'Glassdoor' },
+                  { value: 'instahyre', label: 'Instahyre' },
+                  { value: 'foundit', label: 'Foundit' },
+                  { value: 'whatjobs', label: 'WhatJobs' },
+                  { value: 'bebee', label: 'beBee' },
+                  { value: 'ambitionbox', label: 'AmbitionBox' },
+                  { value: 'cutshort', label: 'Cutshort' },
+                ],
+              },
+              {
+                label: 'ATS Endpoints',
+                options: [
+                  { value: 'greenhouse', label: 'Greenhouse' },
+                  { value: 'lever', label: 'Lever' },
+                  { value: 'ashby', label: 'Ashby' },
+                  { value: 'smartrecruiters', label: 'SmartRecruiters' },
+                  { value: 'workable', label: 'Workable' },
+                  { value: 'breezy', label: 'Breezy HR' },
+                  { value: 'bamboohr', label: 'BambooHR' },
+                  { value: 'recruitee', label: 'Recruitee' },
+                ],
+              },
+              {
+                label: 'Job APIs & Feeds',
+                options: [
+                  { value: 'adzuna', label: 'Adzuna' },
+                  { value: 'remoteok', label: 'RemoteOK' },
+                  { value: 'remotive', label: 'Remotive' },
+                  { value: 'weworkremotely', label: 'We Work Remotely' },
+                  { value: 'hiring_hn', label: 'Hacker News' },
+                  { value: 'himalayas', label: 'Himalayas' },
+                  { value: 'jobicy', label: 'Jobicy' },
+                  { value: 'workingnomads', label: 'Working Nomads' },
+                ],
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -478,7 +493,9 @@ export function ApplicationsView({ apiBase = '' }: Props): React.JSX.Element {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-fg text-[14px] truncate">{app.company}</div>
+                      <div className="font-semibold text-fg text-[14px] truncate">
+                        {app.company}
+                      </div>
                       <div className="text-[13px] text-fg-muted truncate">{app.title}</div>
                       <div className="flex items-center gap-1.5 mt-1">
                         <WorkplaceBadge type={getWorkplaceType(app)} />
@@ -661,22 +678,19 @@ export function ApplicationsView({ apiBase = '' }: Props): React.JSX.Element {
                 >
                   Outcome Type
                 </label>
-                <select
+                <Select
                   id="outcome-choice-select"
                   aria-label="Outcome Type"
                   value={outcomeChoice}
-                  onChange={(e) =>
-                    setOutcomeChoice(
-                      e.target.value as 'replied' | 'interview' | 'rejected' | 'offer',
-                    )
-                  }
-                  className="w-full text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  <option value="interview">Interview Scheduled</option>
-                  <option value="replied">Recruiter Replied</option>
-                  <option value="offer">Offer Received</option>
-                  <option value="rejected">Rejection</option>
-                </select>
+                  onChange={setOutcomeChoice}
+                  className="w-full"
+                  options={[
+                    { value: 'interview', label: 'Interview Scheduled' },
+                    { value: 'replied', label: 'Recruiter Replied' },
+                    { value: 'offer', label: 'Offer Received' },
+                    { value: 'rejected', label: 'Rejection' },
+                  ]}
+                />
               </div>
 
               <div>

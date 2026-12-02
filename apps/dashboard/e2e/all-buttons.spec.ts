@@ -46,7 +46,11 @@ async function setupMocks(page: Page) {
   // 2. Settings API
   await page.route('**/api/settings', async (route: Route) => {
     if (route.request().method() === 'POST' || route.request().method() === 'PUT') {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true }),
+      });
       return;
     }
     await route.fulfill({
@@ -247,7 +251,8 @@ async function setupMocks(page: Page) {
             id: 'app-review-1',
             job_id: 'job-1',
             status: 'draft',
-            cover_letter: 'Dear Acme Corp, I am excited to apply for Senior Infrastructure Engineer.',
+            cover_letter:
+              'Dear Acme Corp, I am excited to apply for Senior Infrastructure Engineer.',
             subject: 'Application: Senior Infrastructure Engineer',
             resume_id: 'resume-1',
             resume_label: 'Primary Resume',
@@ -503,7 +508,9 @@ test.describe('Complete Button & Interactive UI Smoke Test Suite', () => {
     }
 
     // Toggle Kill Switch (opens modal)
-    const killSwitchBtn = page.getByRole('button', { name: /Deactivate|Emergency Kill-Switch/i }).first();
+    const killSwitchBtn = page
+      .getByRole('button', { name: /Deactivate|Emergency Kill-Switch/i })
+      .first();
     if (await killSwitchBtn.isVisible()) {
       await killSwitchBtn.click();
       // Cancel modal
@@ -532,8 +539,14 @@ test.describe('Complete Button & Interactive UI Smoke Test Suite', () => {
     await expect(page.getByText('Manual Apply Queue')).toBeVisible();
 
     // Test Manual Apply metrics & filter tabs
-    await page.getByRole('button', { name: /Waiting/i }).first().click();
-    await page.getByRole('button', { name: /Needs Review/i }).first().click();
+    await page
+      .getByRole('button', { name: /Waiting/i })
+      .first()
+      .click();
+    await page
+      .getByRole('button', { name: /Needs Review/i })
+      .first()
+      .click();
     await page.getByRole('button', { name: /Today's Focus/i }).click();
     await page.getByRole('button', { name: /All Active/i }).click();
 
@@ -549,13 +562,20 @@ test.describe('Complete Button & Interactive UI Smoke Test Suite', () => {
     }
 
     // Navigate to Applications
-    await page.getByRole('button', { name: /^Applications$/i }).first().click();
+    await page
+      .getByRole('button', { name: /^Applications$/i })
+      .first()
+      .click();
     await expect(page.getByText('All Applications')).toBeVisible();
 
     // Channel filter selects
-    await page.getByLabel('Filter by application channel').selectOption('email');
-    await page.getByLabel('Filter by application channel').selectOption('manual');
-    await page.getByLabel('Filter by application channel').selectOption('');
+    const channelFilterSelect = page.getByLabel('Filter by application channel');
+    await channelFilterSelect.click();
+    await page.getByRole('option', { name: 'Email' }).click();
+    await channelFilterSelect.click();
+    await page.getByRole('option', { name: 'Manual' }).click();
+    await channelFilterSelect.click();
+    await page.getByRole('option', { name: 'All Channels' }).click();
 
     // Open detail modal and click Close button
     const viewDetailsBtn = page.getByRole('button', { name: /View Details/i }).first();
@@ -567,11 +587,17 @@ test.describe('Complete Button & Interactive UI Smoke Test Suite', () => {
     }
 
     // Navigate to Sources
-    await page.getByRole('button', { name: /^Sources$/i }).first().click();
+    await page
+      .getByRole('button', { name: /^Sources$/i })
+      .first()
+      .click();
     await expect(page.getByText('Job Sources & Ingestion Health')).toBeVisible();
 
     // Navigate to Settings
-    await page.getByRole('button', { name: /^Settings$/i }).first().click();
+    await page
+      .getByRole('button', { name: /^Settings$/i })
+      .first()
+      .click();
     await expect(page.getByText('System Settings & Operational Controls')).toBeVisible();
 
     // Subtabs in Settings
@@ -617,15 +643,21 @@ test.describe('Complete Button & Interactive UI Smoke Test Suite', () => {
     await expect(page.getByText('Profile & Candidate Information')).toBeVisible();
 
     // Navigate to Events
-    await page.getByRole('button', { name: /^Events$/i }).first().click();
+    await page
+      .getByRole('button', { name: /^Events$/i })
+      .first()
+      .click();
     await expect(page.getByText('Audit Events Log')).toBeVisible();
 
     // Filter controls in Events
     const entityFilterSelect = page.getByLabel('Filter by audit entity');
     await expect(entityFilterSelect).toBeVisible();
-    await entityFilterSelect.selectOption('application');
-    await entityFilterSelect.selectOption('settings');
-    await entityFilterSelect.selectOption('');
+    await entityFilterSelect.click();
+    await page.getByRole('option', { name: 'application' }).click();
+    await entityFilterSelect.click();
+    await page.getByRole('option', { name: 'settings' }).click();
+    await entityFilterSelect.click();
+    await page.getByRole('option', { name: 'All Entities' }).click();
 
     const refreshEventsBtn = page.getByRole('button', { name: /Refresh events/i });
     if (await refreshEventsBtn.isVisible()) {
@@ -759,6 +791,9 @@ test.describe('Complete Button & Interactive UI Smoke Test Suite', () => {
 
     // Assert zero page errors or console exceptions occurred
     expect(pageErrors, `Page errors encountered on mobile: ${pageErrors.join(', ')}`).toEqual([]);
-    expect(consoleErrors, `Console errors encountered on mobile: ${consoleErrors.join(', ')}`).toEqual([]);
+    expect(
+      consoleErrors,
+      `Console errors encountered on mobile: ${consoleErrors.join(', ')}`,
+    ).toEqual([]);
   });
 });

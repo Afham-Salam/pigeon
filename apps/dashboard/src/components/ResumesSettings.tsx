@@ -18,6 +18,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { Button } from './ui/Button.js';
+import { Select } from './ui/Select.js';
 import { apiFetch } from '../api.js';
 
 interface Props {
@@ -1048,18 +1049,16 @@ export function ResumesSettings({ apiBase = '' }: Props): React.JSX.Element {
                         >
                           Reassign Open Applications To:
                         </label>
-                        <select
+                        <Select
                           id="reassign-select"
                           value={reassignTargetId}
-                          onChange={(e) => setReassignTargetId(e.target.value)}
-                          className="w-full text-[13px] p-2 rounded-[4px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        >
-                          {otherActiveResumes.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.label} {r.is_default ? '(Default)' : ''}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setReassignTargetId}
+                          className="w-full"
+                          options={otherActiveResumes.map((r) => ({
+                            value: r.id,
+                            label: `${r.label}${r.is_default ? ' (Default)' : ''}`,
+                          }))}
+                        />
                         <p className="text-[12px] text-fg-muted">
                           Note: Reassigning will automatically transition any approved applications
                           back to draft status so you can review them with the new resume.

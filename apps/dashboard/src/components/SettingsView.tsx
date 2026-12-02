@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ConfirmationModal } from './ConfirmationModal.js';
 import { Button } from './ui/Button.js';
+import { Select } from './ui/Select.js';
 import { IntegrationsSettings } from './IntegrationsSettings.js';
 import { ResumesSettings } from './ResumesSettings.js';
 import { DncAndDataSettings } from './DncAndDataSettings.js';
@@ -253,10 +254,9 @@ export function SettingsView({
         setTitleFiltersText((data.profile.filters?.titles || []).join(', '));
         setTitleExcludeText((data.profile.filters?.title_exclude || []).join(', '));
         setCompanyBlacklistText((data.profile.filters?.company_blacklist || []).join(', '));
-        const locs =
-          data.profile.filters?.locations?.length
-            ? data.profile.filters.locations
-            : data.profile.preferences?.locations || [];
+        const locs = data.profile.filters?.locations?.length
+          ? data.profile.filters.locations
+          : data.profile.preferences?.locations || [];
         setLocationsText(locs.join(', '));
         const wpType =
           (data.profile.filters?.workplace_type as typeof workplaceType) ||
@@ -724,22 +724,19 @@ export function SettingsView({
               >
                 Workplace Preference
               </label>
-              <select
+              <Select
                 id="workplace-type-select"
                 value={workplaceType}
-                onChange={(e) =>
-                  setWorkplaceType(
-                    e.target.value as 'all' | 'remote' | 'hybrid' | 'remote_and_hybrid' | 'onsite',
-                  )
-                }
-                className="w-full text-[13px] px-3 py-1.5 rounded-[6px] border border-border bg-surface text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <option value="all">All Opportunities (Remote, Hybrid & On-site)</option>
-                <option value="remote_and_hybrid">Remote & Hybrid Only</option>
-                <option value="remote">Remote Only</option>
-                <option value="hybrid">Hybrid Only</option>
-                <option value="onsite">On-site Only</option>
-              </select>
+                onChange={setWorkplaceType}
+                className="w-full"
+                options={[
+                  { value: 'all', label: 'All Opportunities (Remote, Hybrid & On-site)' },
+                  { value: 'remote_and_hybrid', label: 'Remote & Hybrid Only' },
+                  { value: 'remote', label: 'Remote Only' },
+                  { value: 'hybrid', label: 'Hybrid Only' },
+                  { value: 'onsite', label: 'On-site Only' },
+                ]}
+              />
             </div>
 
             <div>
@@ -1050,7 +1047,8 @@ export function SettingsView({
 
             {experienceList.length === 0 ? (
               <div className="p-4 rounded-[6px] border border-dashed border-border text-center text-fg-muted text-[13px]">
-                No work experience entries added yet. Click &quot;Add Role&quot; to add your professional experience.
+                No work experience entries added yet. Click &quot;Add Role&quot; to add your
+                professional experience.
               </div>
             ) : (
               <div className="space-y-4">
@@ -1132,7 +1130,10 @@ export function SettingsView({
                           onChange={(e) => updateExperience(idx, { current: e.target.checked })}
                           className="rounded border-border text-accent focus:ring-accent"
                         />
-                        <label htmlFor={`current-role-${idx}`} className="text-[12px] text-fg select-none">
+                        <label
+                          htmlFor={`current-role-${idx}`}
+                          className="text-[12px] text-fg select-none"
+                        >
                           Current Role
                         </label>
                       </div>
@@ -1176,7 +1177,13 @@ export function SettingsView({
           </div>
 
           <div className="pt-4 border-t border-border flex items-center justify-end">
-            <Button variant="primary" size="md" loading={saving} type="submit" className="w-full sm:w-auto">
+            <Button
+              variant="primary"
+              size="md"
+              loading={saving}
+              type="submit"
+              className="w-full sm:w-auto"
+            >
               {saving ? 'Saving Profile...' : 'Save Profile'}
             </Button>
           </div>
@@ -1478,7 +1485,13 @@ export function SettingsView({
             </div>
 
             <div className="pt-4 border-t border-border flex items-center justify-end">
-              <Button variant="primary" size="md" loading={saving} type="submit" className="w-full sm:w-auto">
+              <Button
+                variant="primary"
+                size="md"
+                loading={saving}
+                type="submit"
+                className="w-full sm:w-auto"
+              >
                 {saving ? 'Saving Safety Settings...' : 'Save Safety Settings'}
               </Button>
             </div>
