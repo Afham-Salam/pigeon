@@ -4660,12 +4660,6 @@ export default {
       // Non-blocking
     }
 
-    if (cronKey === '0 */3 * * *') {
-      const enabledSources = await getEnabledSources(env.CONFIG);
-      for (const source of enabledSources) {
-        await env.JOBS_QUEUE.send({ source });
-      }
-    }
     // Housekeeping: expire 30-day-old manual_pending items
     await expireStaleManualPending(env.DB);
     // Housekeeping: purge >90-day job descriptions for unapplied jobs and >14-day filtered_out noise
@@ -4689,15 +4683,6 @@ export default {
 
     const hasGoogleOAuth = appConfig.hasGoogleOAuth();
 
-    // Sync to Google Sheets on the 10-minute trigger if OAuth is configured.
-    if (cronKey === '*/10 * * * *' && hasGoogleOAuth) {
-      try {
-        await executeInboxCron(env);
-      } catch (err) {
-        logger.error('Error enqueuing scheduled sheet sync', err);
-      }
-    }
-
     // Poll Gmail on the 15-minute trigger if OAuth is configured.
     if (cronKey === '*/15 * * * *' && hasGoogleOAuth) {
       try {
@@ -4708,8 +4693,9 @@ export default {
       }
     }
 
-    // Default / 3-hour cron ('0 */3 * * *'): ingestion + housekeeping
-    await executeIngestCron(env);
+    if (cronKey === '0 */3 * * *') {
+      await executeIngestCron(env);
+    }
   },
   async queue(batch: MessageBatch<unknown>, env: Bindings): Promise<void> {
     await ensureD1ReadIndexes(env);

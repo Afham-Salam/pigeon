@@ -976,6 +976,7 @@ describe('Phase 9: Outcome Tracking & Polite Follow-ups', () => {
     });
 
     it('Each event notifies once', async () => {
+      const nowMs = Date.parse('2026-11-02T10:00:00Z');
       const app: MockAppRow = {
         id: 'app-notify-1',
         job_id: 'job-notify',
@@ -1024,6 +1025,7 @@ describe('Phase 9: Outcome Tracking & Polite Follow-ups', () => {
 
       // Poll 1: Discovers interview -> notifies
       await pollInboxAndTrackOutcomes({
+        nowMs,
         db,
         config,
         gmailClient,
@@ -1049,6 +1051,7 @@ describe('Phase 9: Outcome Tracking & Polite Follow-ups', () => {
 
       // Poll 2: Another interview message on same application -> does NOT notify again
       await pollInboxAndTrackOutcomes({
+        nowMs,
         db,
         config,
         gmailClient,
